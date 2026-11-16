@@ -4,12 +4,16 @@ The renderer uses Electron-style ``ipcRenderer.invoke('channel', ...args)``
 calls. ``pywebview-bridge.js`` forwards every call to ``Api.invoke`` here, which
 dispatches to the matching handler. New channels can be added by defining a
 ``do_<snake_channel>`` method on this class.
+
+pywebview exposes every public method to page JS and recurses into every
+public attribute, so anything that is not a channel handler (the window, the
+AI service) is underscore-private.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List
 
 from .services import mcp_tools, store
 from .services.ai_service import AIService
@@ -19,14 +23,14 @@ log = logging.getLogger("mai-buddy.api")
 
 class Api:
     def __init__(self) -> None:
-        self.window = None
-        self.ai = AIService()
-        self.ai.approve_tool = self._approve_tool
-        self.quit_callback: Optional[Callable[[], None]] = None
+        self._window = None  # set by main() once the pywebview window exists
+        self._visible = True
+        self._ai = AIService()
+        self._ai.approve_tool = self._approve_tool
 
     def _approve_tool(self, name: str, tool_input: Dict[str, Any]) -> bool:
         """Native yes/no dialog before the AI runs a side-effecting tool."""
-        if self.window is None:
+        if self._window is None:
             return False
         if name == "execute_command":
             title = "Allow Mai Buddy to run this command?"
@@ -37,7 +41,7 @@ class Api:
             preview = content[:400] + ("…" if len(content) > 400 else "")
             detail = f"{tool_input.get('path', '')}\n({len(content)} characters)\n\n{preview}"
         try:
-            return bool(self.window.create_confirmation_dialog(title, detail))
+            return bool(self._window.create_confirmation_dialog(title, detail))
         except Exception as exc:  # pylint: disable=broad-except
             log.warning("Could not show approval dialog: %s", exc)
             return False
@@ -66,23 +70,23 @@ class Api:
 
     def do_save_settings(self, settings: Dict[str, Any]) -> Dict[str, Any]:
         store.save_settings(settings or {})
-        self.ai.reload()
-        if self.window is not None:
+        self._ai.reload()
+        if self._window is not None:
             try:
-                self.window.on_top = bool(settings.get("alwaysOnTop", True))
+                self._window.on_top = bool(settings.get("alwaysOnTop", True))
             except Exception:
                 pass
         return {"success": True}
 
     def do_send_message(self, message: str) -> Dict[str, Any]:
-        return self.ai.process_message(message or "")
+        return self._ai.process_message(message or "")
 
     def do_clear_conversation(self) -> Dict[str, Any]:
-        self.ai.clear_history()
+        self._ai.clear_history()
         return {"success": True}
 
     def do_get_conversation_history(self) -> Dict[str, Any]:
-        return {"success": True, "history": self.ai.get_history()}
+        return {"success": True, "history": self._ai.get_history()}
 
     def do_mcp_get_connections(self) -> Dict[str, Any]:
         connections = mcp_tools.list_connections()
@@ -139,37 +143,42 @@ class Api:
     def do_get_available_voices(self) -> Dict[str, Any]:
         return {"success": True, "voices": []}
 
-    def do_hide_window(self) -> Dict[str, Any]:
-        if self.window is not None:
+    def _window_visible(self) -> bool:
+        """pywebview has no "is shown" accessor. Ask the native window when
+        the platform exposes one (it also knows about hides we didn't cause,
+        e.g. Cmd+H); otherwise fall back to our own bookkeeping."""
+        is_visible = getattr(getattr(self._window, "native", None), "isVisible", None)
+        if callable(is_visible):
             try:
-                self.window.hide()
+                return bool(is_visible())
             except Exception:
                 pass
+        return self._visible
+
+    def do_hide_window(self) -> Dict[str, Any]:
+        if self._window is not None:
+            try:
+                self._window.hide()
+                self._visible = False
+            except Exception:
+                log.exception("hide window failed")
         return {"success": True}
 
     def do_show_window(self) -> Dict[str, Any]:
-        if self.window is not None:
+        if self._window is not None:
             try:
-                self.window.show()
+                self._window.show()
+                self._visible = True
             except Exception:
-                pass
+                log.exception("show window failed")
         return {"success": True}
 
     def do_toggle_window(self) -> Dict[str, Any]:
-        if self.window is None:
+        if self._window is None:
             return {"success": False}
-        try:
-            shown = bool(getattr(self.window, "shown", True))
-            if shown:
-                self.window.hide()
-            else:
-                self.window.show()
-        except Exception:
-            try:
-                self.window.show()
-            except Exception:
-                pass
-        return {"success": True}
+        if self._window_visible():
+            return self.do_hide_window()
+        return self.do_show_window()
 
     def do_show_settings(self) -> Dict[str, Any]:
         return {"success": True}

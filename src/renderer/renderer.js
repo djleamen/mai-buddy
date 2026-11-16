@@ -53,6 +53,13 @@ class MaiBuddyRenderer {
     this.settingsBtn.addEventListener('click', () => this.showSettings());
     this.minimizeBtn.addEventListener('click', () => this.hideWindow());
     this.quitBtn.addEventListener('click', () => this.quitApp());
+
+    // Markup built at runtime can't use inline onclick= (the CSP drops it), so
+    // those buttons carry data-action and are dispatched from here.
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-action]');
+      if (el) this.handleAction(el);
+    });
     
     this.mcpBtn.addEventListener('click', () => this.showMCPManager());
     
@@ -237,14 +244,30 @@ class MaiBuddyRenderer {
         <h2>Welcome to Mai Buddy</h2>
         <p>Your customizable AI assistant is ready to help.</p>
         <div class="quick-actions">
-          <button class="quick-action" onclick="renderer.insertQuickMessage('What can you help me with?')">What can you do?</button>
-          <button class="quick-action" onclick="renderer.insertQuickMessage('Show me my MCP connections')">MCP Status</button>
-          <button class="quick-action" onclick="renderer.insertQuickMessage('Help me set up voice commands')">Voice Setup</button>
+          <button class="quick-action" data-action="quick-message" data-message="What can you help me with?">What can you do?</button>
+          <button class="quick-action" data-action="quick-message" data-message="Show me my MCP connections">MCP Status</button>
+          <button class="quick-action" data-action="quick-message" data-message="Help me set up voice commands">Voice Setup</button>
         </div>
       </div>
     `;
     
     this.chatMessages.innerHTML = welcomeHtml;
+  }
+
+  handleAction(el) {
+    const { action, id } = el.dataset;
+    switch (action) {
+    case 'quick-message': return this.insertQuickMessage(el.dataset.message);
+    case 'close-modal': return el.closest('.modal')?.remove();
+    case 'mcp-add': return this.showAddMCPConnection();
+    case 'mcp-save': return this.saveMCPConnectionConfig(el);
+    case 'mcp-test': return this.testMCPConnection(id, el);
+    case 'mcp-configure': return this.configureMCPConnection(id);
+    case 'mcp-tools': return this.showMCPTools(id);
+    case 'mcp-remove': return this.removeMCPConnection(id);
+    case 'mcp-execute-tool': return this.executeMCPTool(el.dataset.tool);
+    default: console.warn('Unknown data-action:', action);
+    }
   }
 
   insertQuickMessage(message) {
@@ -565,7 +588,7 @@ class MaiBuddyRenderer {
           <div class="empty-icon">🔌</div>
           <h3>No MCP connections</h3>
           <p>Connect to external services and tools to extend Mai Buddy's capabilities.</p>
-          <button class="btn btn-primary" onclick="renderer.showAddMCPConnection()">
+          <button class="btn btn-primary" data-action="mcp-add">
             Add Your First Connection
           </button>
         </div>
@@ -607,27 +630,27 @@ class MaiBuddyRenderer {
                 </div>
               </div>
               <div class="mcp-connection-actions">
-                <button class="btn btn-sm" onclick="renderer.testMCPConnection('${conn.id}', this)" title="Test connection">
+                <button class="btn btn-sm" data-action="mcp-test" data-id="${this.escapeHtml(conn.id)}" title="Test connection">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M11,16.5L6.5,12L7.91,10.59L11,13.67L16.59,8.09L18,9.5L11,16.5Z"/>
                   </svg>
                   Test
                 </button>
                 ${conn.requiresConfig ? `
-                  <button class="btn btn-sm" onclick="renderer.configureMCPConnection('${conn.id}')" title="Configure">
+                  <button class="btn btn-sm" data-action="mcp-configure" data-id="${this.escapeHtml(conn.id)}" title="Configure">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                       <path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/>
                     </svg>
                     Configure
                   </button>
                 ` : ''}
-                <button class="btn btn-sm" onclick="renderer.showMCPTools('${conn.id}')" title="View available tools">
+                <button class="btn btn-sm" data-action="mcp-tools" data-id="${this.escapeHtml(conn.id)}" title="View available tools">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M22.7,19L13.6,9.9C14.5,7.6 14,4.9 12.1,3C10.1,1 7.1,0.6 4.7,1.7L9,6L6,9L1.6,4.7C0.4,7.1 0.9,10.1 2.9,12.1C4.8,14 7.5,14.5 9.8,13.6L18.9,22.7C19.3,23.1 19.9,23.1 20.3,22.7L22.7,20.3C23.1,19.9 23.1,19.3 22.7,19Z"/>
                   </svg>
                   Tools
                 </button>
-                <button class="btn btn-sm btn-danger" onclick="renderer.removeMCPConnection('${conn.id}')" title="Remove connection">
+                <button class="btn btn-sm btn-danger" data-action="mcp-remove" data-id="${this.escapeHtml(conn.id)}" title="Remove connection">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"/>
                   </svg>
@@ -656,7 +679,7 @@ class MaiBuddyRenderer {
       <div class="modal-content">
         <div class="modal-header">
           <h2>Add MCP Connection</h2>
-          <button class="modal-close" onclick="this.closest('.modal').remove()">&times;</button>
+          <button class="modal-close" data-action="close-modal">&times;</button>
         </div>
         <div class="modal-body">
           <div class="form-group">
@@ -672,8 +695,8 @@ class MaiBuddyRenderer {
           <div id="mcpDynamicFields"></div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="this.closest('.modal').remove()">Cancel</button>
-          <button class="btn btn-primary" id="mcpSaveBtn" disabled onclick="renderer.saveMCPConnectionConfig(this)">Save</button>
+          <button class="btn btn-secondary" data-action="close-modal">Cancel</button>
+          <button class="btn btn-primary" id="mcpSaveBtn" disabled data-action="mcp-save">Save</button>
         </div>
       </div>
     `;
@@ -698,15 +721,15 @@ class MaiBuddyRenderer {
       <div class="modal-content">
         <div class="modal-header">
           <h2>Configure ${connectionId.charAt(0).toUpperCase() + connectionId.slice(1)}</h2>
-          <button class="modal-close" onclick="this.closest('.modal').remove()">&times;</button>
+          <button class="modal-close" data-action="close-modal">&times;</button>
         </div>
         <div class="modal-body">
           <input type="hidden" id="mcpTypePicker" value="${connectionId}">
           <div id="mcpDynamicFields"></div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="this.closest('.modal').remove()">Cancel</button>
-          <button class="btn btn-primary" id="mcpSaveBtn" disabled onclick="renderer.saveMCPConnectionConfig(this)">Save</button>
+          <button class="btn btn-secondary" data-action="close-modal">Cancel</button>
+          <button class="btn btn-primary" id="mcpSaveBtn" disabled data-action="mcp-save">Save</button>
         </div>
       </div>
     `;
@@ -801,7 +824,7 @@ class MaiBuddyRenderer {
 
   async testMCPConnection(connectionId, buttonElement) {
     try {
-      const button = buttonElement || document.querySelector(`[onclick*="${connectionId}"]`);
+      const button = buttonElement || document.querySelector(`[data-action="mcp-test"][data-id="${CSS.escape(connectionId)}"]`);
       button.dataset.originalText = button.innerHTML;
       button.innerHTML = '<span class="spinner"></span> Testing...';
       button.disabled = true;
@@ -820,7 +843,7 @@ class MaiBuddyRenderer {
       console.error('Error testing MCP connection:', error);
       this.showNotification('Connection test failed', 'error');
     } finally {
-      const button = buttonElement || document.querySelector(`[onclick*="${connectionId}"]`);
+      const button = buttonElement || document.querySelector(`[data-action="mcp-test"][data-id="${CSS.escape(connectionId)}"]`);
       button.innerHTML = button.dataset.originalText;
       button.disabled = false;
     }
@@ -840,7 +863,7 @@ class MaiBuddyRenderer {
           <div class="modal-content">
             <div class="modal-header">
               <h2>Available Tools - ${this.escapeHtml(connection?.name)}</h2>
-              <button class="modal-close" onclick="this.closest('.modal').remove()">×</button>
+              <button class="modal-close" data-action="close-modal">×</button>
             </div>
             <div class="modal-body">
               ${tools.length === 0 ? `
@@ -859,7 +882,7 @@ class MaiBuddyRenderer {
                           <pre class="tool-parameters">${this.escapeHtml(JSON.stringify(tool.parameters, null, 2))}</pre>
                         </details>
                       ` : ''}
-                      <button class="btn btn-sm" onclick="renderer.executeMCPTool('${tool.name}')">
+                      <button class="btn btn-sm" data-action="mcp-execute-tool" data-tool="${this.escapeHtml(tool.name)}">
                         Execute Tool
                       </button>
                     </div>
@@ -907,7 +930,7 @@ class MaiBuddyRenderer {
           <div class="modal-content">
             <div class="modal-header">
               <h2>Tool Result - ${toolName}</h2>
-              <button class="modal-close" onclick="this.closest('.modal').remove()">×</button>
+              <button class="modal-close" data-action="close-modal">×</button>
             </div>
             <div class="modal-body">
               <pre class="tool-result">${this.escapeHtml(JSON.stringify(result.result, null, 2))}</pre>

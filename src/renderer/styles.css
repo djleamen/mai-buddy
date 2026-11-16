@@ -81,6 +81,8 @@ button, input, textarea, select {
   opacity: 0.95;
   display: block;
   flex-shrink: 0;
+  /* Let presses fall through to .title-bar-left so the logo drags the window too. */
+  pointer-events: none;
 }
 
 .app-title {

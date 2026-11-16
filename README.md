@@ -63,6 +63,8 @@ If permission is denied the app still runs — only the global hotkey is disable
 | ---------------- | ----------------------- |
 | `Cmd+Shift+M`    | Show / hide the window  |
 
+A hidden window can also be brought back by clicking the Dock icon or from the menu-bar icon. On a MacBook with a notch, macOS hides menu-bar icons that don't fit, so the Dock icon and the hotkey are the reliable ways back.
+
 ## Project Layout
 
 ```
@@ -76,6 +78,7 @@ python/
     store.py              # Settings + keychain secret storage
     tray_service.py       # Menu-bar icon (pystray)
     hotkey_service.py     # Global hotkey listener (pynput)
+    dock_service.py       # Dock-icon click re-shows the window (macOS)
 assets/                   # Icons
 ```
 > The legacy Electron source under `src/main/` is no longer used and will be removed in a future commit.
