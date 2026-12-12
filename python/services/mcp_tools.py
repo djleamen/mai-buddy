@@ -61,6 +61,12 @@ _BLOCKED_COMMAND_PATTERNS = tuple(re.compile(p) for p in (
 
 MAX_COMMAND_TIMEOUT = 120
 
+# Upper bound on characters read_file returns (~25k tokens). Tool results are
+# sent to the model and persisted in history.json, so an unbounded read of a
+# large log or data file made the request fail for exceeding the context
+# window and would have bloated the saved history.
+MAX_READ_CHARS = 100_000
+
 def _expand(p: str) -> str:
     return os.path.expanduser(p) if p else p
 
@@ -113,7 +119,16 @@ _assert_safe_write_path = _assert_safe_path
 def _read_file(path: str, encoding: str = "utf-8") -> Dict[str, Any]:
     safe = _assert_safe_path(path)
     with open(safe, "r", encoding=encoding) as fh:
-        return {"content": fh.read(), "path": str(safe)}
+        content = fh.read(MAX_READ_CHARS + 1)
+    result: Dict[str, Any] = {"content": content[:MAX_READ_CHARS], "path": str(safe)}
+    if len(content) > MAX_READ_CHARS:
+        result["truncated"] = True
+        result["size_bytes"] = safe.stat().st_size
+        result["note"] = (
+            f"Only the first {MAX_READ_CHARS} characters were read; "
+            "use execute_command (e.g. grep, sed -n, tail) to look at specific parts."
+        )
+    return result
 
 def _write_file(path: str, content: str, encoding: str = "utf-8") -> Dict[str, Any]:
     safe = _assert_safe_path(path)

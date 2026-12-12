@@ -90,3 +90,28 @@ def test_timeout_is_clamped():
     result = mcp_tools._execute_command("echo ok", timeout=10_000)
     assert result["exit_code"] == 0
     assert "ok" in result["stdout"]
+
+
+def test_read_file_returns_small_files_whole(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    note = tmp_path / "note.txt"
+    note.write_text("hello", encoding="utf-8")
+
+    result = mcp_tools._read_file(str(note))
+
+    assert result["content"] == "hello"
+    assert "truncated" not in result
+
+
+def test_read_file_caps_large_files(tmp_path, monkeypatch):
+    """A huge file must not be sent to the model (and saved to history) whole."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    big = tmp_path / "big.log"
+    big.write_text("x" * (mcp_tools.MAX_READ_CHARS + 50), encoding="utf-8")
+
+    result = mcp_tools.execute_tool("read_file", {"path": str(big)})
+
+    assert result["success"] is True
+    assert len(result["result"]["content"]) == mcp_tools.MAX_READ_CHARS
+    assert result["result"]["truncated"] is True
+    assert result["result"]["size_bytes"] == mcp_tools.MAX_READ_CHARS + 50
