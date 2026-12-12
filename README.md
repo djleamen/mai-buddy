@@ -79,9 +79,9 @@ python/
     tray_service.py       # Menu-bar icon (pystray)
     hotkey_service.py     # Global hotkey listener (pynput)
     dock_service.py       # Dock-icon click re-shows the window (macOS)
+src/renderer/              # Chat UI (HTML/JS/CSS) loaded by pywebview
 assets/                   # Icons
 ```
-> The legacy Electron source under `src/main/` is no longer used and will be removed in a future commit.
 
 ## License
 

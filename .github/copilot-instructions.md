@@ -1,141 +1,81 @@
 # Copilot Instructions for Mai Buddy
 
 ## Project Overview
-Mai Buddy is a desktop AI agent application built with Electron that integrates GPT-4, ElevenLabs voice synthesis, and the Model Context Protocol (MCP) for extensibility. The application runs in the system tray and provides always-available AI assistance through voice and text interfaces.
+Mai Buddy is a personal desktop AI assistant powered by Anthropic Claude. It is a
+Python app built on **pywebview**: a frameless, always-on-top window with a
+menu-bar (tray) icon and a global hotkey. Claude can call a small set of local
+tools (filesystem, shell, GitHub) through a tool-use loop.
+
+The app used to be an Electron + OpenAI + ElevenLabs app. That code has been
+removed; don't reintroduce Node/Electron dependencies, OpenAI, or voice features.
 
 ## Technology Stack
-- **Runtime**: Node.js 18+
-- **Framework**: Electron (desktop application)
-- **AI Integration**: OpenAI GPT-4, GPT-4 Turbo, GPT-3.5 Turbo
-- **Voice Services**: ElevenLabs text-to-speech
-- **Protocols**: MCP (Model Context Protocol), WebSocket
-- **State Management**: electron-store
-- **Dependencies**: axios, ws, socket.io, express
+- **Runtime**: Python 3.10+
+- **UI**: pywebview (WKWebView on macOS) rendering `src/renderer/index.html`
+- **AI**: `anthropic` SDK (Messages API with tool use), default model in
+  `python/services/ai_service.py` (`DEFAULT_MODEL`)
+- **Desktop integration**: pystray (tray icon), pynput (global hotkey), PyObjC
+  dock handling on macOS
+- **Secrets**: `keyring` (macOS keychain); other settings in a JSON file in the
+  per-user config directory
+- **Renderer**: plain JS, Markdown via vendored `marked`, sanitized with vendored
+  DOMPurify, strict Content-Security-Policy
 
 ## Architecture
-- **Main Process** (`src/main/`): Electron main process handling window management, system tray, global shortcuts
-- **Renderer Process** (`src/renderer/`): UI rendering and user interactions
-- **Services** (`src/main/services/`):
-  - `ai-service.js`: OpenAI API integration and conversation management
-  - `voice-service.js`: ElevenLabs integration and speech recognition
-  - `mcp-manager.js`: MCP connection management (GitHub and system integrations functional)
-  - `mcp-server.js`: Local MCP server implementation
-  - `mcp-tools.js`: MCP tool definitions and handlers
-  - `hotkey-manager.js`: Global keyboard shortcut management
-  - `prompts/`: System prompt management and templates
+- `python/main.py`: entry point; creates the pywebview window and starts the
+  tray, hotkey and dock services.
+- `python/api.py`: the JS-facing API. The renderer calls Electron-style
+  `ipcRenderer.invoke(channel, ...args)`; `src/renderer/pywebview-bridge.js`
+  forwards each call to `Api.invoke`, which dispatches to a `do_<channel>`
+  method. Anything that is not a channel handler must be underscore-private,
+  because pywebview exposes every public attribute to page JS.
+- `python/services/ai_service.py`: Claude wrapper, persistent history, and the
+  tool-use loop (`MAX_TOOL_ITERATIONS`, history windowing at safe boundaries).
+- `python/services/mcp_tools.py`: built-in tools and their guards.
+- `python/services/store.py`: settings + keychain secrets.
+- `python/services/history_store.py`: conversation history (JSON, capped).
+- `python/services/{tray,hotkey,dock}_service.py`: desktop integration.
 
-## Code Style & Conventions
-- **Indentation**: 2 spaces (enforced by ESLint)
-- **Quotes**: Single quotes for strings
-- **Semicolons**: Required at end of statements
-- **Naming**: 
-  - Classes use PascalCase (e.g., `AIService`, `MCPManager`)
-  - Methods and variables use camelCase
-  - Constants use UPPER_SNAKE_CASE
-- **Comments**: Include file-level JSDoc comments explaining purpose
-- **Error Handling**: Use try-catch blocks and provide descriptive error messages
-- **Async/Await**: Prefer async/await over promises for asynchronous operations
+## Security Rules (keep these intact)
+- `execute_command` and `write_file` always require user approval
+  (`TOOLS_REQUIRING_APPROVAL`); the approval prompt fails closed.
+- Filesystem tools are confined to the home directory and refuse credential
+  stores and the app's own config directory (`_assert_safe_path`).
+- `_BLOCKED_COMMAND_PATTERNS` is defence in depth for destructive commands.
+- Never send keychain secrets to the renderer; it only receives presence flags.
+- Renderer HTML must be sanitized with DOMPurify; keep the CSP strict.
 
 ## Development Workflow
-
-### Installation
 ```bash
-npm install
+cd python
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python main.py            # add --debug (or MAI_DEBUG=1) for devtools
 ```
-
-### Running
-```bash
-npm start       # Run the application
-npm run dev     # Development mode with hot reload
-npm run watch   # Watch mode with nodemon
-```
-
-### Building
-```bash
-npm run build       # Build for current platform
-npm run build-mac   # macOS build
-npm run build-win   # Windows build
-npm run build-linux # Linux build
-```
-
-### Code Quality
-```bash
-npm run lint    # Run ESLint
-```
-
-## Important Guidelines
-
-### Security
-- Never commit API keys or secrets to source code
-- Use electron-store for secure storage of user credentials
-- Validate all user inputs before processing
-- Be cautious with nodeIntegration and contextIsolation settings
-
-### MCP Integration
-- Currently, only GitHub and system integrations are fully functional
-- MCP connections are work in progress - handle gracefully
-- Use WebSocket protocol for MCP communication
-- Store connection configurations in electron-store
-
-### Electron Best Practices
-- Keep main process lean, delegate heavy work to services
-- Use IPC (Inter-Process Communication) for main/renderer communication
-- Implement proper window lifecycle management
-- Handle platform differences (macOS, Windows, Linux)
-
-### Voice Features
-- ElevenLabs integration is optional (gracefully degrade if not configured)
-- Default trigger phrase is "Mai Buddy" (customizable)
-- Speech recognition requires proper permissions
-
-### State Management
-- Use electron-store for persistent storage
-- Store user settings, API keys, conversation history
-- Handle missing or corrupted store data gracefully
-
-## File Organization
-- **Main entry point**: `src/main/main.js` (MaiBuddyApp class)
-- **Services**: Self-contained service classes with clear responsibilities
-- **Renderer**: UI code separate from main process logic
-- **Assets**: Icons and resources in `/assets` directory
-- **Config**: `.env.example` for environment variables template
+Or from the repo root: `./setup.sh` then `./start.sh`.
 
 ## Testing
-- Test command: `npm test` (Jest configuration)
-- Manual testing recommended for Electron UI features
-- Test MCP connections: `npm run test-mcp`
-
-## Dependencies
-- Keep dependencies up to date but test thoroughly before upgrading
-- Electron and OpenAI are core dependencies - handle breaking changes carefully
-- Some packages have deprecation warnings but are stable (e.g., eslint@8.x)
+```bash
+pip install pytest
+pytest python/tests -q
+```
+The tests cover the pure-Python parts (tool guards, tool loop, settings,
+renderer CSP). pywebview/pystray/pynput need a display and are exercised by
+running the app.
 
 ## Common Tasks
 
-### Adding a New Service
-1. Create class in `src/main/services/`
-2. Initialize in `MaiBuddyApp` constructor
-3. Call `initialize()` in `setupServices()`
-4. Add IPC handlers if needed
+### Adding a tool
+1. Write a handler in `python/services/mcp_tools.py` and register it in
+   `_build_registry()` with a JSON schema.
+2. If it has side effects on the user's machine, add its name to
+   `TOOLS_REQUIRING_APPROVAL` in `ai_service.py`.
+3. Add tests under `python/tests/`.
 
-### Adding MCP Connection
-1. Add connection definition in `mcp-manager.js` `getAvailableMCPConnections()`
-2. Implement tool handlers in `mcp-tools.js`
-3. Update MCP server routes in `mcp-server.js` if needed
-
-### Modifying System Prompts
-- Edit templates in `src/main/services/prompts/config/`
-- Use `PromptManager` to construct combined prompts
-- Test with different configurations (tech context, user context)
-
-## Known Issues & Notes
-- File paths in some services (e.g., ai-service.js) use forward slashes and assume Unix-like conventions; when adding cross-platform features, use `path.join()` or `path.resolve()` for compatibility
-- Some MCP connections are placeholders awaiting implementation
-- Voice features require system permissions and may need platform-specific handling
-- Global shortcuts may conflict with other applications
+### Adding a renderer → Python call
+Add a `do_<snake_case_channel>` method to `Api` and call
+`ipcRenderer.invoke('<kebab-case-channel>', ...)` from the renderer.
 
 ## External Resources
-- [Electron Documentation](https://www.electronjs.org/docs)
-- [OpenAI API Reference](https://platform.openai.com/docs/api-reference)
-- [MCP Specification](https://modelcontextprotocol.io/)
-- [ElevenLabs API Docs](https://elevenlabs.io/docs)
+- [Anthropic API reference](https://docs.anthropic.com/en/api)
+- [pywebview documentation](https://pywebview.flowrl.com/)

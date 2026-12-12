@@ -1,9 +1,8 @@
-"""Local MCP-style tool registry for the pywebview port.
+"""Local MCP-style tool registry.
 
-Mirrors the subset of ``src/main/services/mcp-tools.js`` that the
-copilot-instructions identify as functional: filesystem, terminal (shell),
-and a small slice of GitHub. Each tool is exposed both to the renderer's MCP
-manager UI and (in Anthropic tool-use schema) to the AI service.
+Built-in tools for the filesystem, the shell and a small slice of the GitHub
+API. Each tool is exposed both to the renderer's MCP manager UI and (in
+Anthropic tool-use schema) to the AI service.
 """
 
 from __future__ import annotations

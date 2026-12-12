@@ -1,8 +1,7 @@
 """Anthropic Claude wrapper with persistent history + MCP tool-use loop.
 
-Mirrors the response shape of the Electron ``send-message`` IPC handler so
-the existing renderer (``src/renderer/renderer.js``) consumes it without
-changes.
+``process_message`` returns the response shape the renderer
+(``src/renderer/renderer.js``) expects from the ``send-message`` channel.
 """
 
 from __future__ import annotations
