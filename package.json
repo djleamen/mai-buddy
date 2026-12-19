@@ -16,6 +16,6 @@
   "license": "MIT",
   "scripts": {
     "start": "cd python && python main.py",
-    "setup": "cd python && python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt"
+    "setup": "cd python && python -m venv .venv && . .venv/bin/activate && pip install --only-binary :all: --no-binary proxy_tools,evdev -r requirements.txt"
   }
 }

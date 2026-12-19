@@ -24,7 +24,7 @@ class MaiBuddyRenderer {
     this.showWelcomeMessage();
     
     setTimeout(() => {
-      this.loadInitialData();
+      this.loadInitialData().catch(error => console.error('Failed to load initial data:', error));
     }, 500);
   }
 
@@ -66,7 +66,7 @@ class MaiBuddyRenderer {
     this.messageInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        this.sendMessage();
+        this.sendMessage().catch(error => console.error('Failed to send message:', error));
       }
     });
     
@@ -74,7 +74,9 @@ class MaiBuddyRenderer {
       this.autoResizeTextarea();
     });
     
-    this.sendBtn.addEventListener('click', () => this.sendMessage());
+    this.sendBtn.addEventListener('click', () => {
+      this.sendMessage().catch(error => console.error('Failed to send message:', error));
+    });
     this.voiceBtn.addEventListener('click', () => this.toggleVoiceMode());
     
     this.scrollToBottomBtn.addEventListener('click', () => this.scrollToBottom());
@@ -536,7 +538,7 @@ class MaiBuddyRenderer {
   }
 
   showMCPManager() {
-    this.loadMCPConnections();
+    this.loadMCPConnections().catch(error => console.error('Failed to load MCP connections:', error));
     this.mcpModal.classList.remove('hidden');
   }
 
@@ -710,7 +712,8 @@ class MaiBuddyRenderer {
     picker.addEventListener('change', () => {
       const t = typeMap[picker.value];
       help.textContent = t && t.description ? t.description : '';
-      this.renderMCPDynamicFields(picker.value, modal);
+      this.renderMCPDynamicFields(picker.value, modal)
+        .catch(error => console.error('Failed to show connection settings:', error));
     });
   }
 
@@ -735,7 +738,8 @@ class MaiBuddyRenderer {
     `;
     document.body.appendChild(modal);
     modal.classList.remove('hidden');
-    this.renderMCPDynamicFields(connectionId, modal);
+    this.renderMCPDynamicFields(connectionId, modal)
+      .catch(error => console.error('Failed to show connection settings:', error));
   }
 
   async renderMCPDynamicFields(type, modal) {

@@ -18,9 +18,12 @@ fi
 
 echo "✅ Python $PYTHON_VERSION found"
 
-# Create the virtual environment and install dependencies
+# Create the virtual environment and install dependencies. Only wheels are
+# installed, so no package runs a setup script, except the two that publish
+# no wheels: proxy_tools (needed by pywebview) and evdev (needed by pynput on
+# Linux), which are built from source.
 echo "📦 Installing dependencies..."
-cd python && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+cd python && python3 -m venv .venv && . .venv/bin/activate && pip install --only-binary :all: --no-binary proxy_tools,evdev -r requirements.txt
 INSTALL_STATUS=$?
 cd ..
 

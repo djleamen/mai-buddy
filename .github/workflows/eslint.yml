@@ -30,15 +30,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # --ignore-scripts: neither package needs an install script.
       - name: Install ESLint
-        run: |
-          npm install eslint@8.10.0
-          npm install @microsoft/eslint-formatter-sarif@3.1.0
+        run: npm install --ignore-scripts --no-save eslint@8.10.0 @microsoft/eslint-formatter-sarif@3.1.0
 
       - name: Run ESLint
         env:
           SARIF_ESLINT_IGNORE_SUPPRESSED: "true"
-        run: npx eslint .
+        # The installed binary, so nothing is downloaded on demand.
+        run: ./node_modules/.bin/eslint .
           --config .eslintrc.js
           --ext .js,.jsx,.ts,.tsx
           --format @microsoft/eslint-formatter-sarif
