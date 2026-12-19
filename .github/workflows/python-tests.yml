@@ -21,5 +21,7 @@ jobs:
           python-version: "3.11"
       # The tool guards under test are pure Python; pywebview/pystray/pynput
       # need a display and are exercised by running the app.
-      - run: pip install pytest
+      # Wheels only, pinned with hashes: no setup scripts run and pip installs
+      # exactly the files in the lock.
+      - run: pip install --only-binary :all: --require-hashes -r python/requirements-ci.txt
       - run: pytest python/tests -q
