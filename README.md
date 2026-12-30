@@ -2,6 +2,10 @@
 
 A customizable, personal desktop AI agent powered by **Anthropic Claude**, built on **pywebview**. Runs in your menu bar, ships with built-in MCP-style tools (filesystem, shell, GitHub), and is summoned with a global hotkey.
 
+<img src="docs/screenshot.png" alt="The Mai Buddy window on first launch, before an API key is added" width="320">
+
+*First launch, before an API key is added.*
+
 ## Features
 
 - **Anthropic Claude** chat (default `claude-sonnet-4-5`, configurable in settings)
@@ -10,7 +14,7 @@ A customizable, personal desktop AI agent powered by **Anthropic Claude**, built
 - **Global hotkey** (`Cmd+Shift+M`) to toggle the window
 - **Frameless, transparent, always-on-top** window with a draggable title bar
 - **Built-in MCP tools** the AI can call autonomously:
-  - `filesystem`: `read_file`, `write_file`, `list_directory` (writes restricted to your home directory)
+  - `filesystem`: `read_file`, `write_file`, `list_directory` (all three are limited to your home directory, and refuse credential folders such as `~/.ssh`)
   - `system`: `execute_command` (shell)
   - Shell commands and file writes always show a native **Allow / Cancel** dialog first, so text the AI reads (a file, a GitHub issue) can't trigger them on its own
   - `github`: list repos, get repo, list issues, search code
@@ -35,6 +39,8 @@ pip install -r requirements.txt
 
 python main.py
 ```
+
+Or run `./setup.sh` and then `./start.sh` from the repo root, which do the same thing.
 
 On first launch, click the **gear icon** to open Settings and paste your Anthropic API key. Optionally add a GitHub personal access token to enable the GitHub tools.
 
@@ -81,6 +87,7 @@ python/
     dock_service.py       # Dock-icon click re-shows the window (macOS)
 src/renderer/              # Chat UI (HTML/JS/CSS) loaded by pywebview
 assets/                   # Icons
+python/tests/             # Tests; run `pytest python/tests` from the repo root
 ```
 
 ## License
