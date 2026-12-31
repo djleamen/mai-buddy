@@ -2,9 +2,7 @@
 
 A customizable, personal desktop AI agent powered by **Anthropic Claude**, built on **pywebview**. Runs in your menu bar, ships with built-in MCP-style tools (filesystem, shell, GitHub), and is summoned with a global hotkey.
 
-<img src="docs/screenshot.png" alt="The Mai Buddy window on first launch, before an API key is added" width="320">
-
-*First launch, before an API key is added.*
+<img src="docs/mai-buddy.png" alt="The Mai Buddy welcome screen" width="400">
 
 ## Features
 
